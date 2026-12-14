@@ -1,0 +1,27 @@
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# SQLite databases (protect school & student personal data)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Exported documents & temporary files
+*.pdf
+*.docx
+*.xlsx
+~$*
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
