@@ -1,18 +1,102 @@
 from __future__ import annotations
 
+import ctypes
+import os
 import platform
+import sys
+import tkinter as tk
 from tkinter import ttk
+
+try:
+    import customtkinter as ctk
+except Exception:  # pragma: no cover
+    ctk = None  # type: ignore[assignment]
 
 # ==========================================================
 # Modern Glass Design System — Clean, Trustworthy, Friendly
 # ==========================================================
 
-UI_FONT = "Leelawadee UI" if platform.system() == "Windows" else "Tahoma"
+UI_FONT = "Noto Sans Thai"
+_FONTS_REGISTERED = False
+
+
+def _project_root() -> str:
+    if hasattr(sys, "_MEIPASS"):
+        return str(sys._MEIPASS)  # type: ignore[attr-defined]
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def install_app_icon(root: tk.Tk) -> tk.PhotoImage | None:
+    base = os.path.join(_project_root(), "assets", "icons", "school_finance")
+    try:
+        logo = tk.PhotoImage(master=root, file=base + ".png")
+        if sys.platform == "win32":
+            icon = base + ".ico"
+            root.iconbitmap(default=icon)
+
+            # CustomTkinter schedules its own icon on each new dialog.
+            def set_dialog_icon(event):
+                if isinstance(event.widget, ctk.CTkToplevel):
+                    event.widget.iconbitmap(icon)
+
+            root.bind_class("Toplevel", "<Map>", set_dialog_icon, add="+")
+        else:
+            root.iconphoto(True, logo)
+        return logo.subsample(4)
+    except tk.TclError:
+        # Older distributions may not yet include the icon assets.
+        return None
+
+
+def register_bundled_ui_fonts() -> bool:
+    """ลงทะเบียนฟอนต์ Noto Sans Thai (UI) และ TH Sarabun New (ตัวอย่างเอกสาร) จาก assets/fonts"""
+    global _FONTS_REGISTERED
+    if _FONTS_REGISTERED:
+        return True
+
+    font_dir = os.path.join(_project_root(), "assets", "fonts")
+    font_files = [
+        "NotoSansThai-Regular.ttf",
+        "NotoSansThai-Bold.ttf",
+        "THSarabunNew.ttf",
+        "THSarabunNew Bold.ttf",
+    ]
+    loaded_any = False
+    for fname in font_files:
+        fpath = os.path.join(font_dir, fname)
+        if not os.path.exists(fpath):
+            continue
+        if ctk is not None and hasattr(ctk, "FontManager"):
+            try:
+                if ctk.FontManager.load_font(fpath):
+                    loaded_any = True
+                    continue
+            except Exception:
+                pass
+        if platform.system() == "Windows":
+            try:
+                fr_private = 0x10
+                if ctypes.windll.gdi32.AddFontResourceExW(os.path.abspath(fpath), fr_private, 0) > 0:
+                    loaded_any = True
+            except Exception:
+                pass
+
+    _FONTS_REGISTERED = True
+    return loaded_any
+
+
+register_bundled_ui_fonts()
 
 # พาเลตต์สีสไตล์ Modern Glass (Light / Dark tuples)
 COLORS = {
+    "nav": "#102544",
+    "nav_panel": "#1B3659",
+    "nav_hover": "#284970",
+    "nav_text": "#F3F8FF",
+    "nav_muted": "#B4C9E6",
+    "nav_mint": "#80E8CF",
     # พื้นหลังหลัก (Glacial Ice / Deep Midnight Navy)
-    "bg_canvas": ("#ECF2F8", "#0B1220"),
+    "bg_canvas": ("#F0F4FA", "#0B1220"),
     # พื้นผิวกระจกฝ้าหลัก (Frosted White / Deep Slate Glass)
     "glass_card": ("#FFFFFF", "#131F33"),
     # พื้นผิวกระจกฝ้ารอง (Soft Ice Tint)
@@ -24,12 +108,12 @@ COLORS = {
     # พื้นผิวช่องกรอกข้อมูล (Recessed Frosted Input)
     "input_bg": ("#F8FAFC", "#0F1A2C"),
     # เส้นขอบกระจกบางเฉียบ
-    "border_glass": ("#D4E2F1", "#243752"),
+    "border_glass": ("#DAE3EF", "#243752"),
     "border_subtle": ("#E2ECF6", "#1E2F47"),
     "border_accent": ("#BFDBFE", "#2B4F82"),
     "border_input": ("#CBD8E8", "#2B3E59"),
     # สีหลักแสดงความมั่นคง น่าเชื่อถือ (Institutional Royal Blue)
-    "primary": ("#1D4ED8", "#2563EB"),
+    "primary": ("#215CD5", "#2563EB"),
     "primary_hover": ("#1E40AF", "#1D4ED8"),
     # สีรองแสดงความอบอุ่น เป็นมิตร ปลอดภัยทางการเงิน (Emerald Teal)
     "emerald": ("#0F766E", "#0D9488"),
@@ -39,7 +123,7 @@ COLORS = {
     "import_teal_hover": ("#0F766E", "#115E59"),
     "excel_green": ("#15803D", "#16A34A"),
     "excel_green_hover": ("#166534", "#15803D"),
-    "word_blue": ("#1D4ED8", "#2563EB"),
+    "word_blue": ("#215CD5", "#2563EB"),
     "word_blue_hover": ("#1E40AF", "#1D4ED8"),
     "pdf_rose": ("#BE123C", "#E11D48"),
     "pdf_rose_hover": ("#9F1239", "#BE123C"),
@@ -62,6 +146,13 @@ COLORS = {
 }
 
 
+def expense_label(name: str) -> str:
+    return {
+        "ค่าจัดการเรียนการสอน (ปัจจัยพื้นฐานสำหรับนักเรียนยากจน)": "ปัจจัยพื้นฐานนักเรียนยากจน",
+        "ค่าเครื่องแบบนักเรียน (เพิ่มเติม)": "เครื่องแบบ (เพิ่มเติม)",
+    }.get(name, name)
+
+
 def font(size: int, weight: str = "normal") -> tuple:
     """คืนค่า Tuple ฟอนต์มาตรฐานภาษาไทยที่อ่านง่ายและทันสมัย"""
     if weight == "bold":
@@ -82,7 +173,7 @@ def configure_glass_treeview_style() -> None:
         background="#FFFFFF",
         foreground="#0F172A",
         fieldbackground="#FFFFFF",
-        rowheight=32,
+        rowheight=34,
         borderwidth=0,
         relief="flat",
         font=(UI_FONT, 11),
